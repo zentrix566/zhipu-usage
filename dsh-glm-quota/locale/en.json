@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "GLM usage quota",
+    "description": "Shows GLM Coding Plan usage in a central panel below Automation tasks, one group per account: the 5-hour and weekly credit pools with reset times, plus the monthly tool quota when the account has one. Every GLM provider you configured in Settings > Providers (any route pointing at bigmodel.cn or z.ai) is discovered automatically and polled on a fixed schedule — no setup needed; an extra account can be added in Plugins > GLM usage quota > Configure. Keys are resolved through the Harness credentials store on the Host and never sent to the browser; turning the plugin off removes the panel and stops all polling.",
+    "detail": "docs/DETAIL.md"
+  }
+}
