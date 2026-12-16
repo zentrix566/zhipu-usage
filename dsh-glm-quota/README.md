@@ -36,10 +36,11 @@ pick this directory (or run `dsh plugin --profile <name> add ./dsh-glm-quota`).
 **From npm** (after publishing): `dsh plugin --profile <name> add dsh-glm-quota`.
 
 **From Git**: works once this package lives at a repository root
-(`dsh plugin --profile <name> add github:<you>/<repo>`). A package inside a
-subdirectory is not a Git-installable bundle. The package is plain JavaScript
-with no build step, so no build-script allowance is needed; publishing to npm
-is the recommended distribution.
+(`dsh plugin --profile <name> add github:zentrix566/zhipu-usage`). A package
+inside a subdirectory is not a Git-installable bundle, so this repository
+keeps the package in `dsh-glm-quota/` and distributes through npm; the
+package is plain JavaScript with no build step, so npm installation needs no
+build-script allowance.
 
 ## Configure
 

@@ -2,6 +2,18 @@
   "name": "dsh-glm-quota",
   "version": "0.2.0",
   "description": "GLM Coding Plan usage panel: shows the 5-hour and weekly quota remaining in the DeepSeek Harness central panel.",
+  "author": {
+    "name": "AfterAfter",
+    "url": "https://github.com/zentrix566"
+  },
+  "homepage": "https://github.com/zentrix566/zhipu-usage#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zentrix566/zhipu-usage.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zentrix566/zhipu-usage/issues"
+  },
   "type": "module",
   "main": "index.js",
   "license": "MIT",
