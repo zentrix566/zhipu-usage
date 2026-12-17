@@ -66,10 +66,17 @@ window.__ModuleLoader__.load({
     }
 
     const CSS_TEXT = [
-      '.glmq-page { width: 100%; max-width: 1400px; margin: 0 auto; padding: 24px 32px 48px; color: var(--dsw-alias-label-primary); }',
-      '.glmq-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }',
-      '.glmq-title { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }',
-      '.glmq-updated { margin-left: auto; font-size: 12px; color: var(--dsw-alias-label-secondary); }',
+      // The center column of the Harness frame clips overflow, so the page owns
+      // its height and scrolls inside (the panel gives us no scrollbar): the
+      // root fills the panel, an inner wrapper scrolls, and the content keeps
+      // the centered 1400px measure. Without this, everything below the fold
+      // is unreachable on shorter viewports (laptop screens).
+      '.glmq-page { display: flex; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; color: var(--dsw-alias-label-primary); }',
+      '.glmq-scroll { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }',
+      '.glmq-content { box-sizing: border-box; width: 100%; max-width: 1400px; margin: 0 auto; padding: 24px clamp(16px, 4vw, 32px) 48px; }',
+      '.glmq-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 6px; }',
+      '.glmq-title { margin: 0; min-width: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }',
+      '.glmq-updated { margin-left: auto; flex: none; white-space: nowrap; font-size: 12px; color: var(--dsw-alias-label-secondary); }',
       '.glmq-message { font-size: 12px; color: var(--dsw-alias-label-secondary); margin: 8px 0; }',
       '.glmq-message[data-kind="error"] { color: var(--dsw-alias-state-error-primary); }',
       '.glmq-account { margin-top: 26px; }',
@@ -263,7 +270,9 @@ window.__ModuleLoader__.load({
           children.push(h(AccountSection, { key: account.id, t, account }))
         }
       }
-      return h('div', { className: 'glmq-page' }, children)
+      return h('div', { className: 'glmq-page' },
+        h('div', { className: 'glmq-scroll' },
+          h('div', { className: 'glmq-content' }, children)))
     }
 
     function PanelIcon(props) {
