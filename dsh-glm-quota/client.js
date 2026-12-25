@@ -22,6 +22,9 @@ window.__ModuleLoader__.load({
       title: 'GLM 用量配额',
       manualAccount: '手动配置的账号',
       plan: '套餐 {level}',
+      'plan.term': '{date} 到期 · 剩余 {days} 天',
+      'plan.term.renews': '自动续费 · 下次 {date} · 剩余 {days} 天',
+      'plan.expired': '套餐已到期',
       'limit.five-hours': '5 小时额度',
       'limit.weekly': '周额度',
       'limit.tools': '工具调用额度（月）',
@@ -46,6 +49,9 @@ window.__ModuleLoader__.load({
       title: 'GLM usage quota',
       manualAccount: 'Manually configured account',
       plan: 'Plan {level}',
+      'plan.term': 'Expires {date} · {days}d left',
+      'plan.term.renews': 'Auto-renews {date} · {days}d left',
+      'plan.expired': 'Plan expired',
       'limit.five-hours': '5-hour quota',
       'limit.weekly': 'Weekly quota',
       'limit.tools': 'Tool quota (monthly)',
@@ -154,6 +160,28 @@ window.__ModuleLoader__.load({
       } catch { return null }
     }
 
+    function formatDate(ms) {
+      if (!Number.isFinite(ms)) return null
+      try {
+        return new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(ms))
+      } catch { return null }
+    }
+
+    /** Whole days until the plan's term, counted up (rounded toward tomorrow);
+     * zero or negative once the term has passed. */
+    function daysLeft(ms) {
+      if (!Number.isFinite(ms)) return null
+      return Math.ceil((ms - Date.now()) / 86_400_000)
+    }
+
+    /** A warmer tone as the plan's term draws near, like the pools' own. */
+    function termTone(days) {
+      if (days === null) return null
+      if (days <= 3) return 'var(--dsw-alias-state-error-primary)'
+      if (days <= 7) return 'var(--dsw-alias-state-warn-primary)'
+      return null
+    }
+
     function toneOf(remainingPercent) {
       if (remainingPercent <= 10) return 'var(--dsw-alias-state-error-primary)'
       if (remainingPercent <= 25) return 'var(--dsw-alias-state-warn-primary)'
@@ -232,12 +260,28 @@ window.__ModuleLoader__.load({
       const name = account.id === 'manual' || account.name === ''
         ? t('manualAccount')
         : account.name
+      const plan = account.status === 'ok' && account.plan && Number.isFinite(account.plan.termAt)
+        ? account.plan
+        : null
+      let termBadge = null
+      if (plan !== null) {
+        const days = daysLeft(plan.termAt)
+        const tone = termTone(days)
+        const date = formatDate(plan.termAt)
+        const text = days !== null && days <= 0
+          ? t('plan.expired')
+          : plan.autoRenew === true
+            ? t('plan.term.renews', { date, days })
+            : t('plan.term', { date, days })
+        termBadge = h('span', { className: 'glmq-plan', style: tone !== null ? { color: tone } : undefined }, text)
+      }
       return h('section', { className: 'glmq-account' },
         h('div', { className: 'glmq-account-head' },
           h('span', { className: 'glmq-account-name' }, name),
           account.status === 'ok' && account.level
             ? h('span', { className: 'glmq-plan' }, t('plan', { level: account.level }))
             : null,
+          termBadge,
         ),
         h(AccountBody, { t, account }),
       )

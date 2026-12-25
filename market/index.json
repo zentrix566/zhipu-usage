@@ -12,8 +12,8 @@
         "zh": "GLM 用量配额"
       },
       "description": {
-        "en": "GLM Coding Plan usage panel: one group per account with the 5-hour and weekly credit pools, remaining percentages and reset times. GLM providers configured in Harness are discovered automatically; keys never leave the Host.",
-        "zh": "GLM Coding Plan 用量面板：自动发现 Harness 里配置的 GLM 账号，按账号显示 5 小时额度与周额度的剩余比例和重置时间。API Key 只在 Host 侧解析，不会发送到浏览器。"
+        "en": "GLM Coding Plan usage panel: one group per account with the 5-hour and weekly credit pools, remaining percentages, reset times and the plan's renewal/expiry date with days left. GLM providers configured in Harness are discovered automatically; keys never leave the Host.",
+        "zh": "GLM Coding Plan 用量面板：自动发现 Harness 里配置的 GLM 账号，按账号显示 5 小时额度与周额度的剩余比例、重置时间和套餐续费/到期时间（含剩余天数）。API Key 只在 Host 侧解析，不会发送到浏览器。"
       },
       "icon": "icons/glm-quota.svg",
       "author": "AfterAfter",

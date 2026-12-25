@@ -4,11 +4,13 @@
  * Discovers every GLM provider account configured in the Harness LLM
  * composition (pi-ai provider routes whose endpoint is bigmodel.cn or z.ai,
  * matched by baseURL), plus one optional manually configured account, and
- * polls the official coding-plan quota endpoint for each account. The parsed
- * per-account snapshots are published into the plugin's volatile `snapshot`
- * Config field through the config editor — the documented channel for live
- * plugin data in the web UI. Keys are resolved through the Harness
- * credentials service and never leave the Host.
+ * polls the official coding-plan quota endpoint for each account. Each poll
+ * also asks the console's subscription list endpoint on a best-effort basis
+ * for the plan's term — its next renewal, or the end of the paid term when
+ * auto-renew is off. The parsed per-account snapshots are published into the
+ * plugin's volatile `snapshot` Config field through the config editor — the
+ * documented channel for live plugin data in the web UI. Keys are resolved
+ * through the Harness credentials service and never leave the Host.
  */
 import z from '@deepseek-ai/schemastery'
 
@@ -45,6 +47,46 @@ function clampPercent(value) {
 function finiteOrNull(value) {
   const numeric = Number(value)
   return Number.isFinite(numeric) ? numeric : null
+}
+
+/** Epoch milliseconds of a Zhipu plan time — "2026-10-18 10:00:00" in Beijing
+ * (UTC+8), or a bare "2026-12-17" date — or null when it cannot be read. */
+function parsePlanTime(value) {
+  if (typeof value !== 'string') return null
+  const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/)
+  if (match === null) return null
+  const [, year, month, day, hour = '00', minute = '00', second = '00'] = match
+  const ms = Date.parse(`${year}-${month}-${day}T${hour}:${minute}:${second}+08:00`)
+  return Number.isFinite(ms) ? ms : null
+}
+
+/** The end of a validity span like "2026-09-17 00:00:00-2026-12-17 23:59:59",
+ * which some subscriptions name as a bare date. */
+function planValidEnd(valid) {
+  if (typeof valid !== 'string') return null
+  const dates = valid.match(/\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}:\d{2})?/g)
+  if (dates === null || dates.length === 0) return null
+  return parsePlanTime(dates[dates.length - 1])
+}
+
+/** The term of the account's valid subscription: its next renewal (a charge
+ * when it renews itself), else the end of its validity span. Null when the
+ * list holds no valid subscription with a readable time. */
+function planTermOf(subscriptions) {
+  if (!Array.isArray(subscriptions)) return null
+  for (const sub of subscriptions) {
+    if (sub === null || typeof sub !== 'object') continue
+    if (typeof sub.status !== 'string' || sub.status.toUpperCase() !== 'VALID') continue
+    const nextRenew = parsePlanTime(sub.nextRenewTime)
+    const termAt = nextRenew ?? planValidEnd(sub.valid)
+    if (termAt === null) continue
+    return {
+      name: typeof sub.productName === 'string' && sub.productName !== '' ? sub.productName : null,
+      autoRenew: sub.autoRenew === true || sub.autoRenew === 1,
+      termAt,
+    }
+  }
+  return null
 }
 
 /** The quota endpoint origin for one provider endpoint, or null when it is not a GLM host. */
@@ -100,7 +142,8 @@ export function apply(ctx, config) {
   let lastWritten = ''
   let warnedPersist = false
   let retryDisposer
-  /** Last-good pools per account id, shown (marked stale) while one poll fails. */
+  /** Last-good pools and plan term per account id: shown (marked stale) while
+   * one poll fails, and the term carried while its own read fails. */
   const lastGood = new Map()
 
   const log = (message) => {
@@ -200,12 +243,8 @@ export function apply(ctx, config) {
     return (await resolveCredentialValue(account.apiKeyEnv)) ?? ''
   }
 
-  async function pollAccount(account) {
-    const base = { id: account.id, name: account.name, fetchedAt: Date.now(), stale: false }
-    const apiKey = await resolveAccountKey(account)
-    if (apiKey === '') {
-      return { ...base, status: 'unconfigured', message: account.apiKeyEnv !== '' ? account.apiKeyEnv : null, level: null, limits: [] }
-    }
+  /** One quota poll: the official coding-plan endpoint, its pools and level. */
+  async function pollQuota(account, apiKey, base) {
     let response
     try {
       response = await fetch(`${account.host}/api/monitor/usage/quota/limit`, {
@@ -251,8 +290,37 @@ export function apply(ctx, config) {
       limits.push(limit)
     }
     const level = typeof data.level === 'string' && data.level !== '' ? data.level : null
-    lastGood.set(account.id, { limits, level })
     return { ...base, status: 'ok', message: null, level, limits }
+  }
+
+  /** The plan's term from the console's subscription list, asked with the same
+   * raw key header. Best-effort: any failure yields null, the panel simply
+   * hides the term badge, and the pools are unaffected. */
+  async function fetchPlan(account, apiKey) {
+    let response
+    try {
+      response = await fetch(`${account.host}/api/biz/subscription/list`, {
+        headers: { authorization: apiKey },
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
+      })
+      if (!response.ok) return null
+      return planTermOf((await response.json())?.data)
+    } catch {
+      return null
+    }
+  }
+
+  async function pollAccount(account) {
+    const base = { id: account.id, name: account.name, fetchedAt: Date.now(), stale: false }
+    const apiKey = await resolveAccountKey(account)
+    if (apiKey === '') {
+      return { ...base, status: 'unconfigured', message: account.apiKeyEnv !== '' ? account.apiKeyEnv : null, level: null, limits: [], plan: null }
+    }
+    const [quota, plan] = await Promise.all([pollQuota(account, apiKey, base), fetchPlan(account, apiKey)])
+    const cached = lastGood.get(account.id)
+    const term = plan ?? cached?.plan ?? null
+    if (quota.status === 'ok') lastGood.set(account.id, { limits: quota.limits, level: quota.level, plan: term })
+    return { ...quota, plan: term }
   }
 
   /** A poll failure that keeps the account's last-good pools visible, marked stale. */

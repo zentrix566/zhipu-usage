@@ -4,7 +4,8 @@ A [DeepSeek Harness](https://github.com/deepseek-ai) plugin bundle that shows
 your **GLM Coding Plan** usage in the Harness Web UI: a central panel entry
 below **Automation tasks** with one group **per GLM account**: the **5-hour**
 and **weekly** credit pools, their remaining percentage, reset times, and the
-monthly tool quota when the account has one.
+monthly tool quota when the account has one, plus the plan's renewal or
+expiry date — with the days left — beside the plan badge.
 
 中文说明见下文。
 
@@ -20,6 +21,13 @@ monthly tool quota when the account has one.
   `authorization` header, no `Bearer` prefix). Supported hosts:
   `https://bigmodel.cn`, `https://open.bigmodel.cn` (via the *Base URL*
   override), and `https://api.z.ai`.
+- Each poll also asks the console's subscription endpoint
+  `GET <host>/api/biz/subscription/list` (same raw-key header) on a
+  best-effort basis and shows the plan's term beside the plan badge: the
+  next renewal when auto-renew is on, the end of the paid term when it is
+  off, with the days left — amber within a week, red within three days,
+  "expired" once it has passed. A failed read only hides the badge; the
+  pools stay untouched.
 - The parsed snapshot is published into the plugin's volatile Config field,
   which is how the panel receives live data. Only recognized pools are shown
   (`TOKENS_LIMIT` 5 h / weekly, `TIME_LIMIT` monthly tools); a missing pool is
@@ -67,7 +75,8 @@ the light/dark theme automatically.
 
 `dsh-glm-quota` 是一个 DeepSeek Harness 插件包：在 Web 界面「自动化任务」
 下方新增一个中央面板 **GLM 用量**，展示 GLM Coding Plan 的 **5 小时额度**、
-**周额度** 剩余比例与刷新时间，账号含月度工具额度时一并展示。
+**周额度** 剩余比例与刷新时间，账号含月度工具额度时一并展示，套餐徽章旁
+附当前套餐的续费/到期时间与剩余天数。
 
 ### 安装
 
@@ -93,4 +102,8 @@ BigModel（bigmodel.cn）或 Z.AI（z.ai）控制台的 API Key（格式 `id.sec
 Host 按周期请求官方接口 `GET <host>/api/monitor/usage/quota/limit`
 （`authorization` 头直接传完整 Key，不加 `Bearer`），只展示接口返回且可识别
 的额度项（5 小时池、周池、月度工具池），缺失项自动隐藏，口径与官方用量页
-一致。
+一致。每次轮询还会顺带请求控制台的订阅接口
+`GET <host>/api/biz/subscription/list`（同样的裸 Key 头），尽力解析当前有效
+套餐的续费/到期时间并显示在套餐徽章旁：开了自动续费显示下次续费日期，未开
+通则显示付费周期结束日期，并附剩余天数（一周内变黄、三天内变红，已过则显
+示已到期）；该请求失败仅隐藏徽章，不影响额度展示。
